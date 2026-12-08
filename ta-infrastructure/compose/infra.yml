@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+    environment:
+      POSTGRES_DB: safarhub
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin
+    secrets: [postgres_admin]
+    networks: [backend]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, safarhub]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management@sha256:61f90c401a5b5ed2486771973ea92ad66046471eacab9c9149f1a6e091c91677
+    entrypoint: [/bin/sh, /opt/safarhub/entrypoint.sh]
+    secrets: [rabbit_admin]
+    networks: [backend]
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+      - ./ta-infrastructure/rabbitmq/entrypoint.sh:/opt/safarhub/entrypoint.sh:ro
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 5s
+      timeout: 8s
+      retries: 24
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  postgres_data:
+  rabbit_data:

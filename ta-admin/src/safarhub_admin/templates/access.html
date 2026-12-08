@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafarHub — Access</title><link rel="stylesheet" href="/static/admin.css">
+<main class="workspace"><header class="topbar"><a href="/">SafarHub</a><span>Access management</span></header>
+<section class="content"><h1>Operators and grants</h1>
+<p>Each change requires a reason, the displayed version, and a unique request key.</p>
+<p id="result" role="status" aria-live="polite"></p>
+<table><thead><tr><th>Operator</th><th>Active</th><th>Version</th><th>Environment grants</th><th>Change</th></tr></thead><tbody>
+{% for operator in operators %}<tr><td>{{ operator.username }}</td><td>{{ operator.active }}</td><td class="version">{{ operator.version }}</td><td>
+{% for grant in operator.grants %}{{ grant.role }} · {{ grant.scope_type }}:{{ grant.scope_id }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}
+</td><td><form class="change" data-user="{{ operator.username }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ operator.version }}">
+<label>Action <select name="action"><option value="grant">Grant</option><option value="revoke">Revoke</option>{% if can_manage_membership %}<option value="disable">Disable access</option><option value="enable">Enable access</option>{% endif %}</select></label>
+<label>Role <select name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
+<label>Scope <select name="scope_type"><option value="global">Global</option><option value="source">Source</option><option value="route">Route</option><option value="service">Service</option></select></label>
+<label>Scope ID <input name="scope_id" value="*" maxlength="128" required></label>
+<label>Reason code <input name="reason_code" pattern="[a-z][a-z0-9_]{1,39}" maxlength="40" required></label>
+<button type="submit">Apply</button></form></td></tr>{% else %}<tr><td colspan="5">No operators.</td></tr>{% endfor %}
+</tbody></table></section></main>
+<script>
+document.querySelectorAll('.change').forEach(form => form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const data = new FormData(form), version = data.get('version');
+  const headers = {'Idempotency-Key': crypto.randomUUID(), 'If-Match': `"${version}"`};
+  try {
+    const response = await fetch(`/api/admin/v1/access/${encodeURIComponent(form.dataset.user)}`, {method:'POST', headers, body:new URLSearchParams(data), credentials:'same-origin'});
+    const result = await response.json();
+    document.getElementById('result').textContent = response.ok ? 'Access change saved. Reload to see updated grants.' : `Change failed: ${result.error || response.status}`;
+  } catch (_) { document.getElementById('result').textContent = 'Access change could not be completed.'; }
+}));
+</script></html>

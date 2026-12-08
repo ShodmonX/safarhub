@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trip_id",
+    "listing_revision"
+  ],
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "listing_revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

@@ -1,0 +1,35 @@
+name: Protected main candidate checks
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  SAFARHUB_ENV: test
+
+jobs:
+  candidate-ci:
+    if: ${{ github.ref == 'refs/heads/main' && github.ref_protected }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: admin-adapter
+        shell: bash
+        run: |
+          if [[ -f ta-infrastructure/scripts/release/compose.admin.yml ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - run: make check
+      - if: ${{ steps.admin-adapter.outputs.enabled == 'true' }}
+        run: make admin-check
+      - if: ${{ always() }}
+        run: docker compose down --volumes
+      - if: ${{ always() && steps.admin-adapter.outputs.enabled == 'true' }}
+        run: docker compose -p safarhub-admin-check-test -f compose.yml -f compose.check.yml -f compose.admin.yml down --volumes

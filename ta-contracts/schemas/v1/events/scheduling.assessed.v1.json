@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trip_id",
+    "evaluated_trip_version",
+    "assessment_id",
+    "result",
+    "reason_codes"
+  ],
+  "properties": {
+    "trip_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "evaluated_trip_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assessment_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "result": {
+      "enum": [
+        "FEASIBLE",
+        "INFEASIBLE",
+        "INDETERMINATE"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 50
+    },
+    "policy_revision": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SafarHub — Kirish</title>
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="brand">⌁ SafarHub</div>
+    <h1>Operator kirishi</h1>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if oidc_enabled %}<p><a href="/auth/oidc/login">Tashkilot hisobiga kirish</a></p>{% endif %}
+    {% if dev_login %}<form method="post" action="/login">
+      <label>Foydalanuvchi nomi<input name="username" autocomplete="username" required></label>
+      <label>Parol<input name="password" type="password" autocomplete="current-password" required></label>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Kirish</button>
+    </form><p class="muted">Dev operator: operator</p>{% endif %}
+  </main>
+</body>
+</html>

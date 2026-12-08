@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "extraction_id",
+    "raw_version_id",
+    "parser_revision"
+  ],
+  "properties": {
+    "extraction_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "raw_version_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "parser_revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

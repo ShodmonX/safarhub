@@ -1,0 +1,91 @@
+name: Protected test release
+run-name: safarhub-test ${{ inputs.commit_sha || github.sha }}
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Protected test first-parent commit to backfill
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  SAFARHUB_ENV: test
+
+jobs:
+  checks:
+    if: ${{ github.ref == 'refs/heads/test' && github.ref_protected }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      admin_adapter: ${{ steps.source.outputs.admin_adapter }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        name: Select protected first-parent commit
+        shell: bash
+        env:
+          TARGET_SHA: ${{ inputs.commit_sha || github.sha }}
+        run: |
+          [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git rev-list --first-parent HEAD | grep -Fx "$TARGET_SHA" >/dev/null
+          git checkout --detach "$TARGET_SHA"
+          echo "commit=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+          if [[ -f ta-infrastructure/scripts/release/compose.admin.yml ]]; then
+            echo "admin_adapter=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "admin_adapter=false" >> "$GITHUB_OUTPUT"
+          fi
+      - run: make check
+      - if: ${{ steps.source.outputs.admin_adapter == 'true' }}
+        run: make admin-check
+      - if: ${{ always() }}
+        run: docker compose down --volumes
+      - if: ${{ always() && steps.source.outputs.admin_adapter == 'true' }}
+        run: docker compose -p safarhub-admin-check-test -f compose.yml -f compose.check.yml -f compose.admin.yml down --volumes
+
+  publish:
+    if: ${{ github.ref == 'refs/heads/test' && github.ref_protected }}
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.checks.outputs.commit }}
+          persist-credentials: false
+      - name: Publish validated raw-ingest image to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ needs.checks.outputs.commit }}
+          ADMIN_ADAPTER: ${{ needs.checks.outputs.admin_adapter }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ta-raw-ingest:sha-${TARGET_SHA}"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          contract="$(git ls-tree -r HEAD ta-contracts | sha256sum | cut -d ' ' -f 1)"
+          docker build --file .github/Dockerfile.raw-ingest --tag "$image" \
+            --label "org.opencontainers.image.revision=$TARGET_SHA" \
+            --label "org.safarhub.tree=$tree" \
+            --label "org.safarhub.contract=sha256:$contract" .
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          if [[ "$ADMIN_ADAPTER" == "true" ]]; then
+            admin_image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ta-admin:sha-${TARGET_SHA}"
+            docker build --file ta-admin/Dockerfile --tag "$admin_image" \
+              --label "org.opencontainers.image.revision=$TARGET_SHA" \
+              --label "org.safarhub.tree=$tree" \
+              --label "org.safarhub.contract=sha256:$contract" .
+            docker push "$admin_image"
+          fi

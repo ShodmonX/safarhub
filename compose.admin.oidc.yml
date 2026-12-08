@@ -1,0 +1,23 @@
+services:
+  admin-api:
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:?set SAFARHUB_ENV=test or prod}
+      ADMIN_DEV_LOGIN: ${ADMIN_DEV_LOGIN:-0}
+      ADMIN_OIDC_ISSUER: ${ADMIN_OIDC_ISSUER:?set ADMIN_OIDC_ISSUER}
+      ADMIN_OIDC_CLIENT_ID: ${ADMIN_OIDC_CLIENT_ID:?set ADMIN_OIDC_CLIENT_ID}
+      ADMIN_OIDC_CLIENT_SECRET_FILE: /run/secrets/admin_oidc_client_secret
+      ADMIN_OIDC_REDIRECT_URI: ${ADMIN_OIDC_REDIRECT_URI:?set ADMIN_OIDC_REDIRECT_URI}
+      ADMIN_OIDC_ACCEPTED_ACR: ${ADMIN_OIDC_ACCEPTED_ACR:?set ADMIN_OIDC_ACCEPTED_ACR}
+      ADMIN_OIDC_ALLOW_HTTP: ${ADMIN_OIDC_ALLOW_HTTP:-0}
+      ADMIN_PROXY_HEADERS: ${ADMIN_PROXY_HEADERS:-1}
+      ADMIN_TRUSTED_PROXY_IPS: ${ADMIN_TRUSTED_PROXY_IPS:-127.0.0.1}
+    secrets:
+      - admin_oidc_client_secret
+
+  admin-migrate:
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:?set SAFARHUB_ENV=test or prod}
+
+secrets:
+  admin_oidc_client_secret:
+    file: ${ADMIN_OIDC_CLIENT_SECRET_SOURCE:?set path to mounted OIDC client secret file}

@@ -1,0 +1,16 @@
+<aside class="sidebar">
+  <div class="brand">⌁ SafarHub</div>
+  <nav aria-label="Asosiy navigatsiya">
+    {% for item in nav_items %}
+      {% if item.href %}<a class="nav-item{% if item.active %} active{% endif %}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+      {% else %}<span class="nav-item disabled" aria-disabled="true">{{ item.label }}</span>{% endif %}
+    {% endfor %}
+  </nav>
+  <div class="operator">
+    Operator<br><span>{{ operator.username }}</span>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="logout" type="submit">Chiqish</button>
+    </form>
+  </div>
+</aside>

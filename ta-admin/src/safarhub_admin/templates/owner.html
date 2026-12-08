@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SafarHub — {{ title }}</title>
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+  {% include "_sidebar.html" %}
+  <main class="workspace">
+    <header class="topbar"><span class="environment">{{ request.app.state.environment|default('Operator') }}</span><span>Operator paneli</span></header>
+    <section class="content">
+      <div class="page-heading"><h1>{{ title }}</h1><a href="/">Bosh sahifa</a></div>
+      {% if error %}<p role="alert" class="empty">{{ error }}</p>{% endif %}
+      {% if operation == 'parsing' %}<p>Faqat scope ichidagi parser natijalari ko‘rsatiladi. Raw matn, prompt va javob saqlanmaydi; token va xarajat provider tasdiqlagan qiymat bo‘lsagina chiqadi.</p>{% endif %}
+      {% if operation == 'booking' %}<p>Advertised va tekshirilgan sig‘im, hold, ikki tomon tasdig‘i, ijro dalili va notification navbati BookingStore’dan olinadi. Support nizosi rezervatsiya versiyasi bilan ochiladi.</p>{% endif %}
+      {% if operation == 'release-status' %}<p>Bu snapshot release controller’dan keladi. Test receipt imzosi, digest va stale holati serverda tekshiriladi; deploy/rollback alohida host-side approval gate’da qoladi.</p>{% endif %}
+      {% if operation in ['reviews','catalog','routes'] %}
+      <form class="filters" method="get">
+        {% if operation == 'reviews' %}<label>Holat <select name="state"><option value="">Barchasi</option><option value="OPEN"{% if filters.get('state') == 'OPEN' %} selected{% endif %}>OPEN</option><option value="RESOLVED"{% if filters.get('state') == 'RESOLVED' %} selected{% endif %}>RESOLVED</option><option value="REJECTED"{% if filters.get('state') == 'REJECTED' %} selected{% endif %}>REJECTED</option></select></label>
+        {% elif operation == 'catalog' %}<label>Qayerdan <input name="origin" value="{{ filters.get('origin','') }}"></label><label>Qayerga <input name="destination" value="{{ filters.get('destination','') }}"></label><label>Sana <input type="date" name="date" value="{{ filters.get('date','') }}"></label><label>Davr <select name="period"><option value="">Barchasi</option><option value="MORNING"{% if filters.get('period') == 'MORNING' %} selected{% endif %}>MORNING</option><option value="AFTERNOON"{% if filters.get('period') == 'AFTERNOON' %} selected{% endif %}>AFTERNOON</option><option value="EVENING"{% if filters.get('period') == 'EVENING' %} selected{% endif %}>EVENING</option></select></label><label>Vaqtdan <input name="from" value="{{ filters.get('from','') }}" placeholder="2026-11-22T08:00:00+05:00"></label><label>Vaqtgacha <input name="to" value="{{ filters.get('to','') }}" placeholder="2026-11-22T17:00:00+05:00"></label>
+        {% else %}<label>Qidiruv <input name="q" value="{{ filters.get('q','') }}"></label>{% endif %}
+        <button type="submit">Filtrlash</button>
+      </form>
+      {% endif %}
+      {% if operation == 'sources' and not error %}
+      <form method="get" class="filters">
+        <label>Guruh
+          <select name="source_id" required>
+            <option value="">Guruhni tanlang</option>
+            {% for source_id, label in source_options %}
+            <option value="{{ source_id }}"{% if filters.get('source_id') == source_id %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit">Manba tafsilotlari</button>
+      </form>
+      <details open><summary>Roziliklar ro‘yxatini tekshirish</summary>
+        <p>Tanlangan guruh uchun avval quruq tekshiruv bajaring. Har bir satrda faqat <code>user_id</code> va <code>ai</code> bo‘ladi.</p>
+          <form method="post" action="/api/admin/v1/owner/import-preview" data-owner-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Guruh <select name="source_id" required>
+            {% for source_id, label in source_options %}
+            <option value="{{ source_id }}"{% if filters.get('source_id') == source_id %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select></label>
+          <label>Ruxsatlar JSON <textarea name="records" required></textarea></label>
+          <input type="hidden" name="reason_code" value="consent_import">
+          <label>Sabab <input name="reason" required maxlength="500"></label>
+          <button type="submit">Quruq tekshiruv</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if operation == 'routes' and not error %}
+      {% if can_manage_aliases %}
+      {% for conflict in alias_conflicts %}<section class="panel"><h2>Alias to‘qnashuvi: {{ conflict.alias }}</h2>
+        <p>Bu alias bir nechta joyga ulangan. Tanlov o‘chirishni aniq ko‘rsatadi va auditlanadi.</p>
+        {% for place in conflict.candidates %}<form method="post" action="/api/admin/v1/owner/routes" data-owner-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="alias_repair"><input type="hidden" name="revision" value="{{ conflict.mapping_hash }}">
+          <input type="hidden" name="alias" value="{{ conflict.alias }}"><input type="hidden" name="place_id" value="{{ place.place_id }}">
+          <label>Sabab <input name="reason" maxlength="500" required></label><button type="submit">{{ place.name }} uchun tiklash</button>
+        </form>{% endfor %}
+      </section>{% endfor %}
+      <details><summary>Joy nomi yoki aliasini qo‘shish</summary>
+        <form method="post" action="/api/admin/v1/owner/routes" data-owner-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="alias">
+          <input type="hidden" name="revision" value="0">
+          <label>Asosiy nom <input name="name" maxlength="80" required></label>
+          <label>Alias <input name="alias" maxlength="80" required></label>
+          <label>Sabab <input name="reason" maxlength="500" required></label>
+          <button type="submit">Joy/alias qo‘shish</button>
+        </form>
+      </details>
+      {% endif %}
+      <details><summary>Yo‘nalish qoidasini yangilash</summary>
+        <form method="post" action="/api/admin/v1/owner/routes" data-owner-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="preview">
+          <label>Qayerdan <input name="origin" maxlength="80" required></label>
+          <label>Qayerga <input name="destination" maxlength="80" required></label>
+          <label>Eng tez (daqiqa) <input type="number" name="minimum_minutes" min="1" max="10080" required></label>
+          <label>Eng sekin (daqiqa) <input type="number" name="maximum_minutes" min="1" max="10080" required></label>
+          <label>Zaxira (daqiqa) <input type="number" name="buffer_minutes" min="0" max="1440" required></label>
+          <label>Sabab <input name="reason" maxlength="500" required></label>
+          <input type="hidden" name="revision" value="0">
+          <button type="submit">Ta’sirni ko‘rish</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if operation == 'booking' and driver_challenges and not error and can_review_driver %}
+      <section class="panel"><h2>Driver challenge dalilini ko‘rib chiqish</h2><p>Operator faqat oldindan ro‘yxatga olingan challenge’ni ko‘rib chiqadi. Driver’ni tasdiqlash va authority chiqarish alohida driver oqimida qoladi.</p>
+        <div class="table-scroll"><table><thead><tr><th>Challenge</th><th>Versiya</th><th>Muddati</th><th>Authority</th><th>Proof ko‘rigi</th><th>Amal</th></tr></thead><tbody>
+        {% for challenge in driver_challenges %}<tr><td><code>{{ challenge.challenge_id }}</code></td><td>{{ challenge.revision }}</td><td>{{ challenge.expires_at }}</td><td>{{ 'Berilgan' if challenge.verified else 'Berilmagan' }}</td><td>{{ 'Ko‘rilgan' if challenge.proof_reviewed else 'Kutilmoqda' }}</td><td>
+        {% if challenge.review_state == 'PENDING' and not challenge.proof_reviewed and not challenge.verified %}<form method="post" action="/api/admin/v1/owner/booking" data-owner-form><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="review_driver"><input type="hidden" name="challenge_id" value="{{ challenge.challenge_id }}"><input type="hidden" name="expected_revision" value="{{ challenge.revision }}"><input type="hidden" name="reason_code" value="driver_proof_review"><label>Qaror <select name="decision"><option value="APPROVE">Tasdiqlash</option><option value="REJECT">Rad etish</option></select></label><button type="submit">Dalilni ko‘rib chiqish</button></form>{% else %}—{% endif %}
+        </td></tr>{% endfor %}</tbody></table></div>
+      </section>{% endif %}
+      {% if operation == 'booking' and not error %}<section class="panel"><h2>Safarlar va sig‘im</h2>
+        <div class="table-scroll"><table><thead><tr><th>Trip</th><th>Yo‘nalish</th><th>Jo‘nash</th><th>E’lon qilingan</th><th>Tasdiqlangan inventory</th><th>Ajratilgan / hold</th><th>Inventory versiyasi</th></tr></thead><tbody>
+        {% for trip in booking_trips %}<tr><td>{{ trip.trip_id }}</td><td>{{ trip.origin }} → {{ trip.destination }}</td><td>{{ trip.departure_at }}</td><td>{{ trip.advertised_seats if trip.advertised_seats is not none else '—' }}</td><td>{{ trip.verified_seats if trip.verified_seats is not none else '—' }}</td><td>{{ trip.allocated_seats }} / {{ trip.active_holds }}</td><td>{{ trip.inventory_version if trip.inventory_version is not none else '—' }}</td></tr>{% else %}<tr><td colspan="7">Faol booking safarlari topilmadi.</td></tr>{% endfor %}
+        </tbody></table></div></section>
+        <section class="panel"><h2>Booking owner amallari</h2><div class="table-scroll"><table><thead><tr><th>Vaqt</th><th>Operator</th><th>Amal</th><th>Obyekt</th><th>Versiya</th><th>Sabab</th></tr></thead><tbody>
+        {% for action in booking_actions %}<tr><td>{{ action.occurred_at }}</td><td>{{ action.actor_ref }}</td><td>{{ action.action }}</td><td>{% if action.action == 'DISPUTE_OPENED' %}<a href="/booking?reservation_id={{ action.target_ref }}">{{ action.target_ref }}</a>{% else %}{{ action.target_ref }}{% endif %}</td><td>{{ action.expected_version }} → {{ action.new_version }}</td><td>{{ action.reason_code }}</td></tr>{% else %}<tr><td colspan="6">Booking support amallari topilmadi.</td></tr>{% endfor %}
+        </tbody></table></div></section>
+        <section class="panel"><h2>Yo‘lovchi so‘rovlari va takliflar</h2><div class="table-scroll"><table><thead><tr><th>So‘rov</th><th>Yo‘nalish</th><th>Vaqt oralig‘i</th><th>Joy</th><th>Takliflar</th><th>Rezervatsiya</th><th>Hold muddati</th></tr></thead><tbody>
+        {% for item in booking_requests %}<tr><td>{{ item.request_id }}</td><td>{{ item.origin }} → {{ item.destination }}</td><td>{{ item.window_from }} – {{ item.window_to }}</td><td>{{ item.count }}</td><td>{{ item.proposal_count }}</td><td>{{ item.reservation_state or 'REQUESTED' }}{% if item.reservation_version %} · v{{ item.reservation_version }}{% endif %}</td><td>{{ item.hold_expires_at or '—' }}</td></tr>{% else %}<tr><td colspan="7">Yo‘lovchi so‘rovi yo‘q.</td></tr>{% endfor %}
+        </tbody></table></div></section>{% endif %}
+      <section class="panel">
+        {% if rows %}
+        <div class="table-scroll"><table><thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}{% if operation in ['reviews','sources','booking'] %}<th>Amal</th>{% endif %}</tr></thead>
+          <tbody>{% for row in rows %}<tr>{% for column in columns %}<td>{% if operation == 'release-status' and column == 'workflow_url' and row.get(column) %}<a href="{{ row.get(column) }}" target="_blank" rel="noopener noreferrer">Workflow</a>{% elif operation == 'sources' and column == 'source_id' and row.get(column) %}<a href="/sources?source_id={{ row.get(column) }}">A’zolarni ko‘rish</a>{% elif operation == 'parsing' and column == 'case_url' and row.get(column) %}<a href="{{ row.get(column) }}">Ko‘rik case</a>{% elif operation == 'parsing' and column == 'catalog_url' and row.get(column) %}<a href="{{ row.get(column) }}">Committed offer</a>{% elif operation == 'parsing' and column in ['case_url','catalog_url'] %}—{% else %}{{ row.get(column, '—') }}{% endif %}</td>{% endfor %}
+            {% if operation == 'reviews' %}<td><a href="/reviews?case_ref={{ row.get('case_ref','') }}&amp;offer_index={{ row.get('offer_index','') }}">Tafsilot</a>
+              {% if row.get('state') == 'OPEN' %}
+              <form method="post" action="/api/admin/v1/owner/reviews" class="inline-form" data-owner-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="decide">
+                <input type="hidden" name="case_ref" value="{{ row.get('case_ref','') }}"><input type="hidden" name="offer_index" value="{{ row.get('offer_index','') }}"><input type="hidden" name="revision" value="{{ row.get('revision','') }}">
+                <label>Sabab <input name="reason" required maxlength="500"></label><label>Qaror <select name="state"><option>RESOLVED</option><option>REJECTED</option></select></label>
+                <label>Qayerdan <input name="origin" maxlength="80"></label><label>Qayerga <input name="destination" maxlength="80"></label><label>Vaqt <input name="when"></label><label>Joylar soni <input type="number" min="0" max="12" name="seats"></label><button type="submit">Saqlash</button>
+              </form>{% else %}<span>Yakunlangan</span>{% endif %}
+            </td>{% elif operation == 'booking' %}<td>
+              {% if row.get('state') in ['CONFIRMED','CANCELLED','FULFILLED','NO_SHOW'] %}
+              <form method="post" action="/api/admin/v1/owner/booking" class="inline-form" data-owner-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="dispute">
+                <input type="hidden" name="reservation_id" value="{{ row.get('reservation_id','') }}">
+                <input type="hidden" name="expected_version" value="{{ row.get('version','') }}">
+                <label>Nizo turi <select name="reason_code"><option>OUTCOME</option><option>CANCELLATION</option><option>NO_SHOW</option><option>OTHER</option></select></label>
+                <button type="submit">Nizo ochish</button>
+              </form>
+              {% else %}<span>Support amali yopiq</span>{% endif %}
+            </td>{% elif operation == 'sources' %}<td>
+              {% if row.get('source_id') and row.get('subject_ref') and row.get('revision') is not none %}
+              <form method="post" action="/api/admin/v1/owner/revoke" class="inline-form" data-owner-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="source_id" value="{{ row.get('source_id','') }}">
+                <input type="hidden" name="subject_ref" value="{{ row.get('subject_ref','') }}">
+                <input type="hidden" name="revision" value="{{ row.get('revision','') }}">
+                <input type="hidden" name="reason_code" value="consent_revoke">
+                <label>Sabab <input name="reason" required maxlength="500"></label>
+                <label>Ta’sir <select name="purpose"><option value="all">Yig‘ish va e’lonni bekor qilish</option><option value="AI_PROCESS">Faqat AI ishlovini bekor qilish</option></select></label>
+                <button type="submit">Rozilikni bekor qilish</button>
+              </form>
+              {% else %}<span>Aʼzo doirasini tanlang</span>{% endif %}
+            </td>{% endif %}
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% if next_page %}<p><a href="{{ next_page }}">Keyingi sahifa</a></p>{% endif %}
+        {% else %}<p class="empty">{% if not error %}Mos ma’lumot topilmadi.{% endif %}</p>{% endif %}
+      </section>
+      {% if operation == 'release-status' and not error %}
+      <section class="panel"><h2>So‘nggi release urinishlari</h2>
+        <p>Faol deploy attribution alohida ko‘rsatiladi. Bu tarixdagi muvaffaqiyatsiz urinishlar faol digest attribution’ini o‘zgartirmaydi.</p>
+        <div class="table-scroll"><table><thead><tr><th>Vaqt</th><th>Service</th><th>Natija</th><th>Run</th><th>Operator</th><th>Digest</th><th>Amal</th></tr></thead><tbody>
+        {% for entry in release_history %}<tr><td>{{ entry.at }}</td><td>{{ entry.service }}</td><td>{{ entry.status }}</td><td>{{ entry.run_id or '—' }}</td><td>{{ entry.actor_id or '—' }}</td><td>{{ entry.image_digest or '—' }}</td><td>{{ entry.operation or '—' }}</td></tr>{% else %}<tr><td colspan="7">Release urinishlari topilmadi.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </section>{% endif %}
+    </section>
+  </main>
+  <script>
+    document.querySelectorAll("form[data-owner-form]").forEach(form => {
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const revision = form.elements.expected_version?.value || form.elements.expected_revision?.value || form.elements.revision?.value || "0";
+        const endpoint = form.getAttribute("action");
+        if (!form.elements.idempotency_key) {
+          const key = document.createElement("input");
+          key.type = "hidden"; key.name = "idempotency_key"; key.value = crypto.randomUUID();
+          form.append(key);
+        }
+        const response = await fetch(endpoint, {
+          method: "POST", body: new URLSearchParams(new FormData(form)), credentials: "same-origin",
+          headers: {"If-Match": endpoint.endsWith("import-apply")
+            ? "\"" + form.elements.payload_hash.value + "\"" : "\"" + revision + "\"",
+            "Idempotency-Key": form.elements.idempotency_key.value}
+        });
+        const result = await response.json();
+        const message = document.createElement("p");
+        message.setAttribute("role", "status");
+        if (!response.ok) {
+          message.textContent = response.status === 412
+            ? "Versiya o‘zgargan; qoralama saqlandi. Joriy versiya: " +
+              (result.current_revision ?? "yangilangan holatni ko‘rish uchun qayta yuklang.")
+            : "Amal bajarilmadi: " + (result.error || "xizmat mavjud emas");
+          form.before(message);
+          return;
+        }
+        message.textContent = "Amal saqlandi.";
+        form.replaceWith(message);
+        if (response.ok && endpoint.endsWith("/routes") && form.elements.action?.value === "preview") {
+          message.textContent = "Ta’sir ko‘rildi: " + result.affected_active_trips + " faol reys; bevosita " +
+            (result.direct_impact ?? "—") + ", qayta joylash " + (result.reposition_impact ?? "—") +
+            (result.complete === false ? " (cheklangan ko‘rik; natija to‘liq emas)" : "") +
+            ". Rejim " + (result.mode || "noma’lum") + ", versiya " + result.revision;
+          const update = document.createElement("form");
+          update.setAttribute("action", endpoint); update.method = "post"; update.dataset.ownerForm = "";
+          const values = Object.fromEntries(new FormData(form).entries());
+          values.action = "update"; values.revision = result.revision;
+          for (const [name, value] of Object.entries(values)) {
+            const input = document.createElement("input");
+            input.type = "hidden"; input.name = name; input.value = value;
+            update.append(input);
+          }
+          const button = document.createElement("button");
+          button.type = "submit"; button.textContent = "Qoidani saqlash";
+          update.append(button); message.after(update);
+          update.addEventListener("submit", async updateEvent => {
+            updateEvent.preventDefault();
+            const key = update.elements.idempotency_key || document.createElement("input");
+            key.type = "hidden"; key.name = "idempotency_key"; key.value ||= crypto.randomUUID();
+            if (!key.parentNode) update.append(key);
+            const saved = await fetch(update.getAttribute("action"), {
+              method: "POST", body: new URLSearchParams(new FormData(update)), credentials: "same-origin",
+              headers: {"If-Match": "\"" + result.revision + "\"", "Idempotency-Key": key.value}
+            });
+            const outcome = await saved.json();
+            if (saved.ok) update.replaceWith(document.createTextNode("Qoida saqlandi."));
+            else {
+              const status = document.createElement("p"); status.setAttribute("role", "status");
+              status.textContent = saved.status === 412
+                ? "Versiya o‘zgargan; qoralama saqlandi. Joriy versiya: " +
+                  (outcome.current_revision ?? "yangilangan holatni ko‘rish uchun qayta yuklang.")
+                : "Saqlanmadi: " + (outcome.error || "xizmat mavjud emas");
+              update.before(status);
+            }
+          });
+        }
+        if (response.ok && endpoint.endsWith("import-preview")) {
+          message.textContent = "Quruq tekshiruv: " + JSON.stringify(result.counts);
+          const apply = document.createElement("form");
+          apply.setAttribute("action", "/api/admin/v1/owner/import-apply");
+          apply.method = "post";
+          apply.dataset.ownerForm = "";
+          const values = {
+            csrf_token: form.elements.csrf_token.value,
+            source_id: form.elements.source_id.value,
+            preview_id: result.preview_id,
+            payload_hash: result.payload_hash,
+            idempotency_key: crypto.randomUUID()
+          };
+          for (const [name, value] of Object.entries(values)) {
+            const input = document.createElement("input");
+            input.type = "hidden"; input.name = name; input.value = value;
+            apply.append(input);
+          }
+          const button = document.createElement("button");
+          button.type = "submit"; button.textContent = "Importni qo‘llash";
+          apply.append(button);
+          message.after(apply);
+          apply.addEventListener("submit", async applyEvent => {
+            applyEvent.preventDefault();
+            const applied = await fetch(apply.getAttribute("action"), {
+              method: "POST", body: new URLSearchParams(new FormData(apply)), credentials: "same-origin",
+              headers: {"If-Match": "\"" + result.payload_hash + "\"",
+                "Idempotency-Key": values.idempotency_key}
+            });
+            const outcome = await applied.json();
+            apply.replaceWith(document.createTextNode(applied.ok ? "Import qo‘llandi." :
+              "Import bajarilmadi: " + (outcome.error || "xizmat mavjud emas")));
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

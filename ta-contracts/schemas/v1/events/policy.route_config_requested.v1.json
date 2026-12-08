@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "origin_id",
+    "destination_id",
+    "task_key",
+    "missing_fields"
+  ],
+  "properties": {
+    "origin_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destination_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "task_key": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 50
+    }
+  }
+}

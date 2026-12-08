@@ -1,0 +1,10 @@
+services:
+  catalog-api:
+    environment:
+      SAFARHUB_AI_ENABLED: "1"
+    networks: [backend, egress]
+    secrets: [openrouter_api_key]
+
+secrets:
+  openrouter_api_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/openrouter_api_key

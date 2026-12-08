@@ -1,0 +1,63 @@
+services:
+  admin-api:
+    image: ${SAFARHUB_RELEASE_IMAGE:?an approved admin digest is required}
+    restart: unless-stopped
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:?an isolated environment is required}
+      ADMIN_DEV_LOGIN: "0"
+      ADMIN_DB_HOST: ${ADMIN_DB_HOST:-postgres}
+      ADMIN_PORT: "8088"
+      ADMIN_PROXY_HEADERS: ${ADMIN_PROXY_HEADERS:-1}
+      ADMIN_TRUSTED_PROXY_IPS: ${ADMIN_TRUSTED_PROXY_IPS:-127.0.0.1}
+      ADMIN_OIDC_ISSUER: ${ADMIN_OIDC_ISSUER:?HTTPS OIDC issuer is required}
+      ADMIN_OIDC_CLIENT_ID: ${ADMIN_OIDC_CLIENT_ID:?OIDC client ID is required}
+      ADMIN_OIDC_CLIENT_SECRET_FILE: /run/secrets/admin_oidc_client_secret
+      ADMIN_OIDC_REDIRECT_URI: ${ADMIN_OIDC_REDIRECT_URI:?HTTPS OIDC redirect URI is required}
+      ADMIN_OIDC_ACCEPTED_ACR: ${ADMIN_OIDC_ACCEPTED_ACR:?MFA assurance claim is required}
+      RAW_ADMIN_URL: ${RAW_ADMIN_URL:-http://raw-api:8080}
+      CATALOG_ADMIN_URL: ${CATALOG_ADMIN_URL:-http://catalog-api:8080}
+      BOOKING_ADMIN_URL: ${BOOKING_ADMIN_URL:-http://booking-api:8080}
+      RELEASE_ADMIN_URL: ${RELEASE_ADMIN_URL:-http://release-control:8080}
+      RELEASE_ADMIN_SERVICES: ${RELEASE_ADMIN_SERVICES:-ta-raw-ingest}
+    networks: [backend, admin_frontend]
+    secrets: [admin_app, admin_signing_key, admin_internal_token, admin_oidc_client_secret]
+    ports:
+      - "127.0.0.1:${ADMIN_HOST_PORT:-8088}:8088"
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8088/readyz', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  admin-migrator:
+    image: ${SAFARHUB_RELEASE_IMAGE:?an approved admin digest is required}
+    profiles: [migrate]
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:?an isolated environment is required}
+      ADMIN_DB_HOST: ${ADMIN_DB_HOST:-postgres}
+    networks: [backend]
+    secrets: [postgres_admin, admin_app, admin_migrator, admin_operator_password]
+
+networks:
+  backend:
+    external: true
+    name: ${SAFARHUB_RELEASE_NETWORK:?the isolated backend network must already exist}
+  admin_frontend:
+    driver: bridge
+    internal: false
+
+secrets:
+  admin_app:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR:?the host secrets directory is required}/admin_app
+  admin_migrator:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/admin_migrator
+  postgres_admin:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/postgres_admin
+  admin_operator_password:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/admin_operator_password
+  admin_signing_key:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/admin_signing_key
+  admin_internal_token:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/admin_internal_token
+  admin_oidc_client_secret:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/admin_oidc_client_secret

@@ -1,0 +1,52 @@
+x-source-scope: &source-scope
+  SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+  TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-}
+  TELEGRAM_SOURCE_PERMISSION_REF: ${TELEGRAM_SOURCE_PERMISSION_REF:-}
+  TELEGRAM_AI_PERMISSION_REF: ${TELEGRAM_AI_PERMISSION_REF:-}
+
+services:
+  telegram-userbot:
+    restart: on-failure:5
+    image: safarhub-telegram:local
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+      target: telegram
+    environment:
+      <<: *source-scope
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_MENTION_ONLY: ${TELEGRAM_MENTION_ONLY:-0}
+    volumes:
+      - telegram_session:/var/lib/safarhub-telegram
+    networks: [backend, egress]
+    secrets: [telegram_api_hash, telegram_ingest_token]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; from time import time; p=Path('/tmp/safarhub-mtproto-ready'); raise SystemExit(not (p.is_file() and time()-p.stat().st_mtime<30))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  telegram-consent:
+    image: safarhub-dev-tools:local
+    working_dir: /workspace
+    profiles: [tools]
+    environment:
+      <<: *source-scope
+      PYTHONPATH: /workspace/ta-contracts/src:/workspace/ta-raw-ingest/src:/workspace/ta-telegram-listener/src
+    volumes:
+      - ./ta-contracts:/workspace/ta-contracts:ro
+      - ./ta-raw-ingest:/workspace/ta-raw-ingest:ro
+      - ./ta-telegram-listener:/workspace/ta-telegram-listener:ro
+    networks: [backend]
+    secrets: [raw_app, telegram_identity]
+    entrypoint: [python, -m, safarhub_raw_ingest.source_permissions]
+
+secrets:
+  telegram_api_hash:
+    file: .secrets/${SAFARHUB_ENV:-dev}/telegram_api_hash
+
+volumes:
+  telegram_session:
+
+networks:
+  egress: {}

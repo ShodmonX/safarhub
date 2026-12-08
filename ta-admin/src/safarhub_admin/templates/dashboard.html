@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SafarHub — Bosh sahifa</title>
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+  {% include "_sidebar.html" %}
+  <main class="workspace">
+    <header class="topbar"><span class="environment">{{ operator.scope.get('environment', 'Test') }}</span><span>So‘rov: {{ requested_at }}</span></header>
+    <section class="content">
+      <div class="page-heading">
+        <h1>Bosh sahifa</h1>
+        <form method="get" action="/"><label>Davr <select name="period"><option value="24h"{% if period == '24h' %} selected{% endif %}>24 soat</option><option value="7d"{% if period == '7d' %} selected{% endif %}>7 kun</option><option value="30d"{% if period == '30d' %} selected{% endif %}>30 kun</option></select></label><button class="refresh" type="submit">Yangilash</button></form>
+      </div>
+      <section class="metrics" aria-label="Ko‘rsatkichlar">
+        <article class="metric"><strong>—</strong><span>Qabul qilingan xabarlar</span><small>Davr: {{ period }} · Ko‘rsatkich mavjud emas</small></article>
+        <article class="metric"><strong>—</strong><span>Faol e’lonlar</span><small>Davr: {{ period }} · Ko‘rsatkich mavjud emas</small></article>
+        <article class="metric"><strong>{{ review_cases|length if review_cases is not none else '—' }}</strong><span>Ochiq ko‘riklar (joriy sahifa)</span><small>Davr: {{ period }} · {{ 'Ko‘rsatilgan sahifa soni' if review_cases is not none else 'Ko‘rik navbati mavjud emas' }}</small></article>
+        <article class="metric"><strong>—</strong><span>Parser xatolari</span><small>Davr: {{ period }} · Ko‘rsatkich mavjud emas</small></article>
+      </section>
+      <section class="panels">
+        <article class="panel queue"><h2>Ko‘rik navbati</h2>
+          {% if review_cases %}<ul>{% for case in review_cases[:10] %}<li><code>{{ case.case_ref[:8] }}</code> · {{ case.reason }}</li>{% endfor %}</ul>
+          {% elif review_cases is none %}<p class="empty">Ko‘rik xizmati mavjud emas yoki ko‘lam ruxsati yo‘q.</p>
+          {% else %}<p class="empty">Ochiq ko‘rik yo‘q.</p>{% endif %}
+        </article>
+        <article class="panel systems">
+          <h2>Tizim holati</h2>
+          {% for label, healthy in statuses %}
+            <div class="service-row"><strong>{{ label }}</strong><span class="status {{ 'healthy' if healthy else 'down' }}"><span aria-hidden="true">●</span> {{ 'Ishlayapti' if healthy else 'Mavjud emas' }}</span></div>
+          {% else %}<p class="empty">Holat ma’lumoti mavjud emas.</p>{% endfor %}
+        </article>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

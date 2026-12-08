@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "raw_version_id",
+    "authorization_revision",
+    "content_hash"
+  ],
+  "properties": {
+    "raw_version_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "authorization_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+FROM mcr.microsoft.com/playwright/python:v1.64.1-noble@sha256:330d401ae23c905896a0c26c66c36fc971b621519e7b11b435a8328d7bf6e031
+WORKDIR /workspace
+COPY ta-admin/requirements.lock /tmp/admin-requirements.lock
+RUN python -m pip install --no-cache-dir -r /tmp/admin-requirements.lock playwright==1.64.1
+COPY ta-admin/src/ /workspace/ta-admin/src/
+COPY ta-admin/tests/ /workspace/ta-admin/tests/
+COPY ta-contracts/src/safarhub_contracts/ /workspace/ta-contracts/src/safarhub_contracts/
+ENV PYTHONPATH=/workspace/ta-admin/src:/workspace/ta-admin/tests:/workspace/ta-contracts/src
+CMD ["python", "-m", "pytest", "-q", "/workspace/ta-admin/tests/browser_smoke.py"]

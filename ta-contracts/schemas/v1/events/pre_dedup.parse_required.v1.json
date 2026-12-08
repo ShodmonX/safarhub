@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "raw_version_id",
+    "parser_schema_version",
+    "consent_ref"
+  ],
+  "properties": {
+    "raw_version_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "parser_schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "consent_ref": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

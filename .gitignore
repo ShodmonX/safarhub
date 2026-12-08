@@ -1,0 +1,10 @@
+.env
+.secrets/
+members/
+.superpowers/
+__pycache__/
+.pytest_cache/
+.venv/
+*.session
+*.session-journal
+*.session*

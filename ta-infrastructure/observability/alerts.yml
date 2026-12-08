@@ -1,0 +1,41 @@
+groups:
+  - name: safarhub
+    rules:
+      - alert: SafarHubServiceUnready
+        expr: safarhub_probe_ready == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#service-unready
+      - alert: SafarHubConsumerLag
+        expr: safarhub_consumer_lag > 0
+        for: 5m
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#consumer-lag
+      - alert: SafarHubOutboxDelayed
+        expr: safarhub_oldest_outbox_seconds > 120
+        for: 2m
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#outbox-delayed
+      - alert: SafarHubDeadLetters
+        expr: safarhub_dlq_depth > 0
+        for: 2m
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#dead-letters
+      - alert: SafarHubExpiryDelayed
+        expr: safarhub_expiry_delay_seconds > 120
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#expiry-delayed
+      - alert: SafarHubWebhookRejections
+        expr: increase(safarhub_webhook_rejected_total[5m]) > 5
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#webhook-rejections
+      - alert: SafarHubErasureFailures
+        expr: increase(safarhub_erasure_failed_total[15m]) > 0
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#erasure-failures
+      - alert: SafarHubReleaseFailures
+        expr: increase(safarhub_release_failed_total[10m]) > 0
+        annotations:
+          runbook_url: /runbooks/safarhub-operations#release-failures

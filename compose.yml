@@ -1,0 +1,188 @@
+name: safarhub-${SAFARHUB_ENV:-dev}
+
+include:
+  - path: ta-infrastructure/compose/infra.yml
+    project_directory: .
+
+x-tool: &tool
+  image: safarhub-dev-tools:local
+  working_dir: /workspace
+  environment: &tool-environment
+    SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+    SAFARHUB_TIMEZONE: ${SAFARHUB_TIMEZONE:-Asia/Tashkent}
+    PYTHONPATH: /workspace/ta-infrastructure/src:/workspace/ta-contracts/src:/workspace/ta-telegram-listener/src:/workspace/ta-raw-ingest/src:/workspace/ta-catalog/src:/workspace/ta-booking/src:/workspace/ta-release-control/src:/workspace/ta-infrastructure/observability
+  volumes:
+    - ./ta-infrastructure:/workspace/ta-infrastructure:ro
+    - ./ta-contracts:/workspace/ta-contracts:ro
+    - ./ta-raw-ingest:/workspace/ta-raw-ingest:ro
+    - ./ta-telegram-listener:/workspace/ta-telegram-listener:ro
+    - ./tests:/workspace/tests:ro
+    - ./fixtures:/workspace/fixtures:ro
+    - ./ta-catalog:/workspace/ta-catalog:ro
+    - ./ta-booking:/workspace/ta-booking:ro
+    - ./ta-release-control:/workspace/ta-release-control:ro
+
+services:
+  tools:
+    <<: *tool
+    build:
+      context: ./ta-infrastructure
+    profiles: [tools]
+    networks: [backend]
+    secrets: [postgres_admin, rabbit_admin, listener, raw, raw_app, raw_migrator, raw_private_key, raw_public_key, catalog_app, catalog, catalog_search_token, catalog_token, telegram_identity, telegram_ingest_token]
+
+  bootstrap:
+    <<: *tool
+    profiles: [tools]
+    volumes:
+      - ./ta-infrastructure:/workspace/ta-infrastructure:ro
+      - ./.secrets:/workspace/.secrets
+    network_mode: none
+    command: [python, -m, safarhub_infrastructure.secrets]
+
+  setup:
+    <<: *tool
+    profiles: [tools]
+    networks: [backend]
+    secrets: [postgres_admin, rabbit_admin, listener, raw, raw_app, raw_migrator, catalog_app, catalog_migrator, catalog, booking_app, booking_migrator, admin_app, admin_migrator]
+    command: [python, -m, safarhub_infrastructure.setup]
+
+  migrate:
+    <<: *tool
+    profiles: [tools]
+    networks: [backend]
+    secrets: [raw_migrator]
+    command: [alembic, -c, ta-raw-ingest/alembic.ini, upgrade, head]
+
+  catalog-migrate:
+    <<: *tool
+    profiles: [tools]
+    networks: [backend]
+    secrets: [catalog_migrator]
+    command: [python, -m, safarhub_catalog.admin, migrate]
+
+  catalog-admin:
+    <<: *tool
+    environment:
+      <<: *tool-environment
+      CATALOG_REPLAY_AUDIT_RETENTION_DAYS: ${CATALOG_REPLAY_AUDIT_RETENTION_DAYS:-365}
+      CATALOG_REPLAY_AUDIT_RETENTION_BATCH: ${CATALOG_REPLAY_AUDIT_RETENTION_BATCH:-1000}
+    profiles: [tools]
+    networks: [backend]
+    secrets: [catalog_app, catalog_token]
+    entrypoint: [python, -m, safarhub_catalog.admin]
+
+  booking-migrate:
+    <<: *tool
+    profiles: [tools]
+    environment:
+      PYTHONPATH: /workspace/ta-contracts/src:/workspace/ta-booking/src
+      BOOKING_DB_USER: booking_migrator
+      BOOKING_DB_APP_ROLE: booking_app
+      BOOKING_DB_PASSWORD_FILE: /run/secrets/booking_migrator
+    networks: [backend]
+    secrets: [booking_migrator]
+    command: [python, -m, safarhub_booking, migrate]
+
+  booking:
+    <<: *tool
+    profiles: [tools]
+    environment:
+      PYTHONPATH: /workspace/ta-contracts/src:/workspace/ta-booking/src
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      BOOKING_DB_USER: booking_app
+      BOOKING_DB_PASSWORD_FILE: /run/secrets/booking_app
+    networks: [backend]
+    secrets: [booking_app]
+    entrypoint: [python, -m, safarhub_booking]
+
+  raw-api:
+    <<: *tool
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      SAFARHUB_TIMEZONE: ${SAFARHUB_TIMEZONE:-Asia/Tashkent}
+      PYTHONPATH: /workspace/ta-contracts/src:/workspace/ta-raw-ingest/src:/workspace/ta-telegram-listener/src
+      TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-}
+      TELEGRAM_SOURCE_PERMISSION_REF: ${TELEGRAM_SOURCE_PERMISSION_REF:-}
+      TELEGRAM_AI_PERMISSION_REF: ${TELEGRAM_AI_PERMISSION_REF:-}
+    networks: [backend]
+    secrets: [raw, raw_app, raw_private_key, raw_public_key, catalog_token, telegram_ingest_token, telegram_identity, admin_public_key]
+    command: [python, -m, safarhub_raw_ingest.api]
+    healthcheck: &http_health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+  catalog-api:
+    <<: *tool
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      SAFARHUB_TIMEZONE: ${SAFARHUB_TIMEZONE:-Asia/Tashkent}
+      PYTHONPATH: /workspace/ta-catalog/src:/workspace/ta-contracts/src
+      SAFARHUB_STRICT_POLICY: ${SAFARHUB_STRICT_POLICY:-0}
+      CATALOG_REPLAY_AUDIT_RETENTION_DAYS: ${CATALOG_REPLAY_AUDIT_RETENTION_DAYS:-365}
+      CATALOG_REPLAY_AUDIT_RETENTION_BATCH: ${CATALOG_REPLAY_AUDIT_RETENTION_BATCH:-1000}
+    networks: [backend]
+    secrets: [catalog_app, catalog, catalog_token, catalog_search_token, admin_public_key]
+    command: [python, -m, safarhub_catalog.runtime]
+    healthcheck: *http_health
+
+  synthetic-source:
+    <<: *tool
+    profiles: [demo]
+    networks: [backend]
+    secrets: [listener, raw_public_key]
+    command: [python, -m, safarhub_telegram_listener]
+
+  raw-worker:
+    <<: *tool
+    profiles: [demo]
+    networks: [backend]
+    secrets: [raw, raw_app, raw_private_key]
+    entrypoint: [python, -m, safarhub_raw_ingest]
+    command: [consume-one]
+
+secrets:
+  postgres_admin:
+    file: .secrets/${SAFARHUB_ENV:-dev}/postgres_admin
+  rabbit_admin:
+    file: .secrets/${SAFARHUB_ENV:-dev}/rabbit_admin
+  listener:
+    file: .secrets/${SAFARHUB_ENV:-dev}/listener
+  raw:
+    file: .secrets/${SAFARHUB_ENV:-dev}/raw
+  raw_app:
+    file: .secrets/${SAFARHUB_ENV:-dev}/raw_app
+  raw_migrator:
+    file: .secrets/${SAFARHUB_ENV:-dev}/raw_migrator
+  raw_private_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/raw_private_key
+  raw_public_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/raw_public_key
+  catalog_app:
+    file: .secrets/${SAFARHUB_ENV:-dev}/catalog_app
+  catalog_migrator:
+    file: .secrets/${SAFARHUB_ENV:-dev}/catalog_migrator
+  catalog:
+    file: .secrets/${SAFARHUB_ENV:-dev}/catalog
+  catalog_search_token:
+    file: .secrets/${SAFARHUB_ENV:-dev}/catalog_search_token
+  telegram_ingest_token:
+    file: .secrets/${SAFARHUB_ENV:-dev}/telegram_ingest_token
+  catalog_token:
+    file: .secrets/${SAFARHUB_ENV:-dev}/catalog_token
+  telegram_identity:
+    file: .secrets/${SAFARHUB_ENV:-dev}/telegram_identity
+  booking_app:
+    file: .secrets/${SAFARHUB_ENV:-dev}/booking_app
+  booking_migrator:
+    file: .secrets/${SAFARHUB_ENV:-dev}/booking_migrator
+  admin_app:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_app
+  admin_migrator:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_migrator
+  admin_signing_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_signing_key
+  admin_public_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_public_key

@@ -1,0 +1,8 @@
+# Local source layout. Add immutable Git revisions when repositories are provisioned.
+ta-contracts path:ta-contracts
+ta-infrastructure path:ta-infrastructure
+ta-telegram-listener path:ta-telegram-listener
+ta-raw-ingest path:ta-raw-ingest
+ta-catalog path:ta-catalog
+ta-booking path:ta-booking
+ta-release-control path:ta-release-control

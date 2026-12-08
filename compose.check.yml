@@ -1,0 +1,9 @@
+services:
+  raw-api:
+    environment:
+      TELEGRAM_GROUP_CHAT_IDS: "-99009900101"
+      TELEGRAM_SOURCE_PERMISSION_REF: synthetic-pilot-fixture
+      TELEGRAM_AI_PERMISSION_REF: ""
+  catalog-api:
+    environment:
+      SAFARHUB_REPLAY_WORKER_ENABLED: "0"

@@ -1,0 +1,17 @@
+{
+  "retry_delay_ms": 5000,
+  "runtime_users": {
+    "listener": {
+      "write": "^ta[.]source[.]events[.]v1$",
+      "read": "^$"
+    },
+    "raw": {
+      "write": "^ta[.](raw[.]events|retry|dlx)[.]v1$",
+      "read": "^ta[.]raw-ingest[.]source[.]q([.]dlq)?$"
+    },
+    "catalog": {
+      "write": "^ta[.](retry|dlx)[.]v1$",
+      "read": "^ta[.]catalog[.]events[.]q([.]dlq)?$"
+    }
+  }
+}

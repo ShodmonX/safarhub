@@ -1,0 +1,103 @@
+services:
+  catalog-api:
+    secrets: [admin_internal_token]
+
+  booking-api:
+    image: safarhub-dev-tools:local
+    working_dir: /workspace
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      PYTHONPATH: /workspace/ta-contracts/src:/workspace/ta-booking/src
+      BOOKING_DB_USER: booking_app
+      BOOKING_DB_PASSWORD_FILE: /run/secrets/booking_app
+    volumes:
+      - ./ta-contracts:/workspace/ta-contracts:ro
+      - ./ta-booking:/workspace/ta-booking:ro
+    networks: [backend]
+    secrets: [booking_app, admin_public_key]
+    command: [python, -m, safarhub_booking, admin-server]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  admin-api:
+    image: safarhub-admin:local
+    build:
+      context: .
+      dockerfile: ta-admin/Dockerfile
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      ADMIN_DEV_LOGIN: ${ADMIN_DEV_LOGIN:-1}
+      ADMIN_DB_HOST: postgres
+      ADMIN_PORT: 8088
+      RELEASE_ADMIN_URL: ${RELEASE_ADMIN_URL:-}
+      RELEASE_ADMIN_SERVICES: ${RELEASE_ADMIN_SERVICES:-}
+    networks: [backend, admin_frontend]
+    secrets: [admin_app, admin_signing_key, admin_internal_token]
+    ports:
+      - "127.0.0.1:${ADMIN_HOST_PORT:-8088}:8088"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8088/readyz', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  admin-migrate:
+    image: safarhub-admin:local
+    profiles: [admin-tools]
+    entrypoint: [python, -m, safarhub_admin.migrate]
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+      ADMIN_DB_HOST: postgres
+    networks: [backend]
+    secrets: [postgres_admin, admin_app, admin_migrator, admin_operator_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  admin-tests:
+    image: safarhub-admin:local
+    profiles: [admin-tools]
+    entrypoint: [python, -m, pytest]
+    volumes:
+      - ./ta-admin/tests:/app/tests:ro
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:-dev}
+    networks: [backend]
+    secrets: [postgres_admin, admin_app, admin_migrator, admin_operator_password, admin_signing_key, telegram_identity,
+             catalog_app, raw_migrator]
+
+  admin-browser-tests:
+    profiles: [admin-tools]
+    image: safarhub-admin-browser:local
+    build:
+      context: .
+      dockerfile: ta-admin/Dockerfile.browser
+    working_dir: /workspace
+    command: [python, -m, pytest, -q, /workspace/ta-admin/tests/browser_smoke.py]
+
+secrets:
+  admin_internal_token:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_internal_token
+  admin_app:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_app
+  admin_migrator:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_migrator
+  admin_operator_password:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_operator_password
+  admin_signing_key:
+    file: .secrets/${SAFARHUB_ENV:-dev}/admin_signing_key
+
+networks:
+  admin_frontend:
+    driver: bridge
+    internal: false

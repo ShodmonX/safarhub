@@ -1,0 +1,231 @@
+{
+  "source.message_observed.v1": {
+    "routing_key": "source.message_observed.v1",
+    "exchange": "ta.source.events.v1",
+    "producer": "ta-telegram-listener",
+    "consumers": [
+      "ta-raw-ingest"
+    ],
+    "pii": "encrypted",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "raw.message_persisted.v1": {
+    "routing_key": "raw.message_persisted.v1",
+    "exchange": "ta.raw.events.v1",
+    "producer": "ta-raw-ingest",
+    "consumers": [
+      "ta-pre-dedup",
+      "ta-catalog"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "raw.message_revoked.v1": {
+    "routing_key": "raw.message_revoked.v1",
+    "exchange": "ta.raw.events.v1",
+    "producer": "ta-raw-ingest",
+    "consumers": [
+      "ta-pre-dedup",
+      "ta-extractor",
+      "ta-resolver",
+      "ta-identity",
+      "ta-trip-core",
+      "ta-publication",
+      "ta-catalog"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "pre_dedup.parse_required.v1": {
+    "routing_key": "pre_dedup.parse_required.v1",
+    "exchange": "ta.processing.events.v1",
+    "producer": "ta-pre-dedup",
+    "consumers": [
+      "ta-extractor"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "pre_dedup.reuse_suggested.v1": {
+    "routing_key": "pre_dedup.reuse_suggested.v1",
+    "exchange": "ta.processing.events.v1",
+    "producer": "ta-pre-dedup",
+    "consumers": [
+      "ta-resolver"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "extraction.completed.v1": {
+    "routing_key": "extraction.completed.v1",
+    "exchange": "ta.processing.events.v1",
+    "producer": "ta-extractor",
+    "consumers": [
+      "ta-resolver"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "candidate.normalized.v1": {
+    "routing_key": "candidate.normalized.v1",
+    "exchange": "ta.processing.events.v1",
+    "producer": "ta-resolver",
+    "consumers": [
+      "ta-identity",
+      "ta-trip-core"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "identity.assessed.v1": {
+    "routing_key": "identity.assessed.v1",
+    "exchange": "ta.identity.events.v1",
+    "producer": "ta-identity",
+    "consumers": [
+      "ta-trip-core",
+      "ta-scheduling",
+      "ta-publication",
+      "ta-admin"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "trip.created.v1": {
+    "routing_key": "trip.created.v1",
+    "exchange": "ta.trip.events.v1",
+    "producer": "ta-trip-core",
+    "consumers": [
+      "ta-scheduling",
+      "ta-publication",
+      "ta-scheduler"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "trip.updated.v1": {
+    "routing_key": "trip.updated.v1",
+    "exchange": "ta.trip.events.v1",
+    "producer": "ta-trip-core",
+    "consumers": [
+      "ta-scheduling",
+      "ta-publication",
+      "ta-scheduler"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": true,
+    "max_delivery_attempts": 5
+  },
+  "trip.expiry_requested.v1": {
+    "routing_key": "trip.expiry_requested.v1",
+    "exchange": "ta.trip.events.v1",
+    "producer": "ta-scheduler",
+    "consumers": [
+      "ta-trip-core"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "trip.expired.v1": {
+    "routing_key": "trip.expired.v1",
+    "exchange": "ta.trip.events.v1",
+    "producer": "ta-trip-core",
+    "consumers": [
+      "ta-publication"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "policy.route_config_requested.v1": {
+    "routing_key": "policy.route_config_requested.v1",
+    "exchange": "ta.policy.events.v1",
+    "producer": "ta-route-policy",
+    "consumers": [
+      "ta-admin"
+    ],
+    "pii": "operational",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "policy.route_updated.v1": {
+    "routing_key": "policy.route_updated.v1",
+    "exchange": "ta.policy.events.v1",
+    "producer": "ta-route-policy",
+    "consumers": [
+      "ta-scheduling"
+    ],
+    "pii": "operational",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "scheduling.assessed.v1": {
+    "routing_key": "scheduling.assessed.v1",
+    "exchange": "ta.scheduling.events.v1",
+    "producer": "ta-scheduling",
+    "consumers": [
+      "ta-publication"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "scheduling.conflict_detected.v1": {
+    "routing_key": "scheduling.conflict_detected.v1",
+    "exchange": "ta.scheduling.events.v1",
+    "producer": "ta-scheduling",
+    "consumers": [
+      "ta-admin",
+      "ta-publication"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "admin.decision_recorded.v1": {
+    "routing_key": "admin.decision_recorded.v1",
+    "exchange": "ta.admin.events.v1",
+    "producer": "ta-admin",
+    "consumers": [
+      "ta-identity",
+      "ta-trip-core",
+      "ta-scheduling",
+      "ta-route-policy",
+      "ta-publication"
+    ],
+    "pii": "audit_restricted",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "listing.published.v1": {
+    "routing_key": "listing.published.v1",
+    "exchange": "ta.publication.events.v1",
+    "producer": "ta-publication",
+    "consumers": [
+      "ta-search-bot"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  },
+  "listing.hidden.v1": {
+    "routing_key": "listing.hidden.v1",
+    "exchange": "ta.publication.events.v1",
+    "producer": "ta-publication",
+    "consumers": [
+      "ta-search-bot"
+    ],
+    "pii": "restricted_ref",
+    "authorization_revision_required": false,
+    "max_delivery_attempts": 5
+  }
+}

@@ -1,0 +1,46 @@
+services:
+  raw-api:
+    image: ${SAFARHUB_RELEASE_IMAGE:?an approved raw-ingest digest is required}
+    restart: unless-stopped
+    environment:
+      SAFARHUB_ENV: ${SAFARHUB_ENV:?an isolated environment is required}
+      SAFARHUB_TIMEZONE: ${SAFARHUB_TIMEZONE:-Asia/Tashkent}
+      TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-}
+      TELEGRAM_SOURCE_PERMISSION_REF: ${TELEGRAM_SOURCE_PERMISSION_REF:-}
+      TELEGRAM_AI_PERMISSION_REF: ${TELEGRAM_AI_PERMISSION_REF:-}
+    networks: [backend]
+    secrets: [raw, raw_app, raw_private_key, raw_public_key, catalog_token, telegram_ingest_token, telegram_identity]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  raw-migrator:
+    image: ${SAFARHUB_RELEASE_IMAGE:?an approved raw-ingest digest is required}
+    profiles: [migrate]
+    networks: [backend]
+    secrets: [raw_migrator]
+
+networks:
+  backend:
+    external: true
+    name: ${SAFARHUB_RELEASE_NETWORK:?the isolated backend network must already exist}
+
+secrets:
+  raw:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR:?the host secrets directory is required}/raw
+  raw_app:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/raw_app
+  raw_migrator:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/raw_migrator
+  raw_private_key:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/raw_private_key
+  raw_public_key:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/raw_public_key
+  catalog_token:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/catalog_token
+  telegram_ingest_token:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/telegram_ingest_token
+  telegram_identity:
+    file: ${SAFARHUB_RELEASE_SECRETS_DIR}/telegram_identity

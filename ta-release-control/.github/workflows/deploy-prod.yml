@@ -1,0 +1,51 @@
+name: Approve a SafarHub production candidate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_id:
+        description: Immutable candidate ID from the release ledger
+        type: string
+        required: true
+      change_reason:
+        description: Change ticket or reason for this release
+        type: string
+        required: true
+      operation:
+        description: Deploy a current candidate or roll back to a previously approved candidate
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+        required: true
+
+permissions: {}
+
+jobs:
+  request-release:
+    if: ${{ github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      id-token: write
+    steps:
+      - name: Request release from production host
+        shell: bash
+        env:
+          CANDIDATE_ID: ${{ inputs.candidate_id }}
+          CHANGE_REASON: ${{ inputs.change_reason }}
+          OPERATION: ${{ inputs.operation }}
+          RELEASE_URL: ${{ vars.SAFARHUB_PRODUCTION_URL }}
+          OIDC_AUDIENCE: ${{ vars.SAFARHUB_OIDC_AUDIENCE }}
+        run: |
+          [[ "$CANDIDATE_ID" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$OPERATION" == deploy || "$OPERATION" == rollback ]]
+          [[ "$RELEASE_URL" == https://* && -n "$OIDC_AUDIENCE" ]]
+          token="$(curl --silent --show-error --fail --get \
+            --data-urlencode "audience=$OIDC_AUDIENCE" \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq --exit-status --raw-output .value)"
+          printf '::add-mask::%s\n' "$token"
+          jq --null-input --arg candidate_id "$CANDIDATE_ID" --arg change_reason "$CHANGE_REASON" \
+            '{$candidate_id,$change_reason}' | \
+            curl --silent --show-error --fail-with-body --connect-timeout 10 --max-time 1800 \
+              --proto '=https' --header "Authorization: Bearer $token" \
+              --header 'Content-Type: application/json' --data-binary @- "${RELEASE_URL%/}/$OPERATION"
